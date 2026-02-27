@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FoodWise AI - Landing Page</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #FDF9F0; }
+        h1 { font-family: 'DM Serif Display', serif; }
+        <h1>Smart Kitchen</h1>
+
+<a href="index1.html">
+    <button>Secure Login</button>
+</a>
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <!-- Navigation Bar -->
+    <nav class="flex items-center justify-between px-10 py-6 max-w-7xl mx-auto">
+        <div class="flex items-center space-gap-4">
+            <div class="flex items-center gap-2 mr-4">
+                <span class="text-2xl">🍃</span>
+                <span class="font-bold text-xl">FoodWise</span>
+            </div>
+            <div class="flex items-center bg-orange-50 px-3 py-1 rounded-full border border-orange-100">
+                <span class="text-xs font-semibold text-orange-700">AI Platform</span>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-4">
+            <div class="flex items-center gap-2 bg-orange-50 px-4 py-2 rounded-full border border-orange-100">
+                <div class="w-6 h-6 bg-orange-400 rounded-full flex items-center justify-center text-white text-xs">👤</div>
+                <span class="text-sm font-medium">Hi, Aravind!</span>
+                <button class="text-xs text-gray-400 ml-2 border-l pl-2 border-gray-200">Sign out</button>
+            </div>
+            <button class="px-6 py-2 font-semibold text-gray-700 border border-gray-200 rounded-lg hover:bg-white transition">View Demo</button>
+            <a href="index2.html">
+                <button class="bg-[#D35400] text-white px-6 py-2 rounded-lg font-bold hover:bg-[#A04000] transition flex items-center gap-2">
+                    Set Up Restaurant <span class="text-lg">→</span>
+                </button>
+            </a>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <main class="flex flex-col items-center justify-center text-center mt-20 px-6">
+        <!-- Status Badge -->
+        <div class="bg-emerald-50 text-emerald-700 px-4 py-1.5 rounded-full text-sm font-medium mb-8 border border-emerald-100 flex items-center gap-2">
+            Now supporting any restaurant worldwide 🌍
+        </div>
+
+        <!-- Main Heading -->
+        <h1 class="text-7xl font-bold text-gray-900 leading-tight mb-6">
+            Cut Food Waste. <br/>
+            <span class="text-[#D35400]">Increase Profits.</span>
+        </h1>
+
+        <!-- Subheading -->
+        <p class="max-w-3xl text-gray-500 text-xl mb-10 leading-relaxed">
+            FoodWise AI predicts daily food waste for your restaurant by learning from your sales history, local weather, and events. Get precise order recommendations — personalized to your menu.
+        </p>
+
+        <!-- CTA Buttons -->
+        <script>
+  const form = document.getElementById('setupForm');
+
+  form.addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    const requiredFields = ['restaurantName', 'cuisineType', 'restaurantSize', 'city'];
+    let valid = true;
+
+    requiredFields.forEach(id => {
+      const field = form.elements[id];
+      if (!field.value.trim()) {
+        field.style.borderColor = '#c56124';
+        valid = false;
+      } else {
+        field.style.borderColor = '#ddd4cd';
+      }
+    });
+
+    if (!valid) {
+      alert('Please fill all required fields.');
+      return;
+    }
+
+    // ✅ GO TO STEP 2
+    window.location.href = "index2.html";
+  });
+</script>
+            <button class="bg-white border border-gray-200 text-gray-800 px-10 py-5 rounded-xl font-bold flex items-center gap-2 hover:bg-gray-50 transition shadow-sm">
+                📊 Explore Demo Data
+            </button>
+        </div>
+
+        <!-- Footer Caption -->
+        <p class="mt-8 text-gray-400 text-sm font-medium">
+            Free to use • No credit card • Works for any cuisine type
+        </p>
+    </main>
+    <a href="index1.html">
+    <button> Next</button>
+</a>
+</body>
+</html>

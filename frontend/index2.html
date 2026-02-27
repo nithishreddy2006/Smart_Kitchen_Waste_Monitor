@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>🍽️ Smart Kitchen Waste Monitor</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #1a1d27;
+    --card2: #22263a;
+    --accent: #00d4aa;
+    --accent2: #7c6fff;
+    --warn: #ff6b6b;
+    --yellow: #ffd166;
+    --green: #06d6a0;
+    --text: #e8eaf6;
+    --muted: #8892a4;
+    --border: #2a2f45;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+  /* ── NAV ── */
+  nav {
+    background: linear-gradient(135deg, #0f1117 0%, #1a1d27 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 32px;
+    display: flex; align-items: center; gap: 16px;
+    position: sticky; top: 0; z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+  nav .logo { font-size: 1.5rem; font-weight: 800; }
+  nav .logo span { color: var(--accent); }
+  nav .tagline { color: var(--muted); font-size: 0.85rem; margin-left: auto; }
+  nav .badge {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff; font-size: 0.7rem; font-weight: 700;
+    padding: 3px 10px; border-radius: 12px; letter-spacing: 0.05em;
+  }
+
+  /* ── TABS ── */
+  .tabs {
+    display: flex; gap: 4px; padding: 20px 32px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    padding: 10px 22px; border-radius: 8px 8px 0 0;
+    cursor: pointer; font-size: 0.88rem; font-weight: 600;
+    color: var(--muted); border: 1px solid transparent;
+    border-bottom: none; transition: all 0.2s;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active {
+    background: var(--card); color: var(--accent);
+    border-color: var(--border); border-bottom-color: var(--card);
+    margin-bottom: -1px;
+  }
+
+  /* ── MAIN ── */
+  main { padding: 28px 32px; max-width: 1400px; margin: 0 auto; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ── STAT CARDS ── */
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 16px; margin-bottom: 28px;
+  }
+  .stat-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px 22px;
+    position: relative; overflow: hidden;
+  }
+  .stat-card::before {
+    content: ''; position: absolute; top: 0; left: 0;
+    right: 0; height: 3px;
+  }
+  .stat-card.green::before { background: linear-gradient(90deg, var(--green), var(--accent)); }
+  .stat-card.blue::before  { background: linear-gradient(90deg, var(--accent2), #a78bfa); }
+  .stat-card.red::before   { background: linear-gradient(90deg, var(--warn), #ff9f43); }
+  .stat-card.yellow::before{ background: linear-gradient(90deg, var(--yellow), #ffa726); }
+
+  .stat-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+  .stat-value { font-size: 2rem; font-weight: 800; line-height: 1; }
+  .stat-value.green  { color: var(--green); }
+  .stat-value.blue   { color: var(--accent2); }
+  .stat-value.red    { color: var(--warn); }
+  .stat-value.yellow { color: var(--yellow); }
+  .stat-sub { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
+
+  /* ── CHARTS GRID ── */
+  .charts-grid { display: grid; gap: 20px; }
+  .charts-grid.two-col { grid-template-columns: 1fr 1fr; }
+  .charts-grid.three-col { grid-template-columns: 2fr 1fr; }
+
+  .chart-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 22px;
+  }
+  .chart-title {
+    font-size: 0.95rem; font-weight: 700; margin-bottom: 18px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .chart-title span { color: var(--muted); font-size: 0.78rem; font-weight: 400; }
+  .chart-wrap { position: relative; height: 280px; }
+  .chart-wrap.tall { height: 340px; }
+
+  /* ── ORDER TABLE ── */
+  .order-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  .order-table th {
+    text-align: left; padding: 10px 14px;
+    font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em;
+    color: var(--muted); border-bottom: 1px solid var(--border);
+  }
+  .order-table td {
+    padding: 13px 14px; border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  .order-table tr:last-child td { border-bottom: none; }
+  .order-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .risk-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 10px; border-radius: 20px;
+    font-size: 0.73rem; font-weight: 700;
+  }
+  .risk-HIGH   { background: rgba(255,107,107,0.15); color: var(--warn); }
+  .risk-MEDIUM { background: rgba(255,209,102,0.15); color: var(--yellow); }
+  .risk-LOW    { background: rgba(6,214,160,0.15);   color: var(--green); }
+
+  .item-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-weight: 600;
+  }
+  .item-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .order-kg {
+    font-weight: 700; color: var(--accent);
+    font-size: 1.0rem;
+  }
+  .savings {
+    color: var(--green); font-weight: 600;
+  }
+
+  /* ── IMPACT TABLE ── */
+  .impact-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  .impact-table th {
+    text-align: left; padding: 10px 12px;
+    font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--muted); border-bottom: 1px solid var(--border);
+  }
+  .impact-table td { padding: 11px 12px; border-bottom: 1px solid var(--border); }
+  .impact-table tr:last-child td { border-bottom: none; }
+  .progress-bar { height: 6px; border-radius: 3px; background: var(--border); margin-top: 4px; }
+  .progress-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+
+  /* ── FEATURE IMPORTANCE ── */
+  .feat-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .feat-name { font-size: 0.8rem; color: var(--muted); width: 160px; flex-shrink: 0; }
+  .feat-bar-wrap { flex: 1; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .feat-bar { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent2), var(--accent)); }
+  .feat-val { font-size: 0.78rem; color: var(--text); font-weight: 600; width: 40px; text-align: right; }
+
+  /* ── SECTION HEADER ── */
+  .section-hdr {
+    font-size: 1.15rem; font-weight: 700; margin-bottom: 18px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .section-hdr .sub { font-size: 0.8rem; color: var(--muted); font-weight: 400; }
+
+  /* ── ROI HIGHLIGHT ── */
+  .roi-box {
+    background: linear-gradient(135deg, rgba(0,212,170,0.12), rgba(124,111,255,0.12));
+    border: 1px solid rgba(0,212,170,0.3);
+    border-radius: 14px; padding: 22px 26px;
+    margin-bottom: 24px;
+  }
+  .roi-box h3 { font-size: 1.1rem; font-weight: 700; color: var(--accent); margin-bottom: 10px; }
+  .roi-box p  { color: var(--muted); font-size: 0.87rem; line-height: 1.6; }
+  .roi-big { font-size: 2.5rem; font-weight: 900; color: var(--green); }
+
+  @media (max-width: 768px) {
+    .charts-grid.two-col, .charts-grid.three-col { grid-template-columns: 1fr; }
+    main { padding: 16px; }
+    nav { padding: 12px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">🍽️ <span>KitchenAI</span></div>
+  <div class="tagline">Smart Waste Monitor — Demo Restaurant 2024</div>
+  <div class="badge">HACKATHON DEMO</div>
+</nav>
+
+<div class="tabs">
+  <div class="tab active" onclick="showPage('overview')">📊 Overview</div>
+  <div class="tab" onclick="showPage('orders')">📦 Order Recommendations</div>
+  <div class="tab" onclick="showPage('analysis')">🔍 Waste Analysis</div>
+  <div class="tab" onclick="showPage('impact')">💰 Impact Report</div>
+  <div class="tab" onclick="showPage('model')">🤖 Model Insights</div>
+</div>
+
+<main>
+
+<!-- ══════════════ PAGE: OVERVIEW ══════════════ -->
+<div class="page active" id="page-overview">
+  <div class="stats-grid">
+    <div class="stat-card red">
+      <div class="stat-label">Total Waste (2024)</div>
+      <div class="stat-value red">2,461 kg</div>
+      <div class="stat-sub">Across 10 perishable items</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-label">Waste Cost (2024)</div>
+      <div class="stat-value red">$16,830</div>
+      <div class="stat-sub">$1,402 / month avg</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">Projected Savings (AI)</div>
+      <div class="stat-value green">$11,216</div>
+      <div class="stat-sub">With waste prediction agent</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">Waste Reduction</div>
+      <div class="stat-value green">69.7%</div>
+      <div class="stat-sub">1,715 kg less thrown away</div>
+    </div>
+    <div class="stat-card yellow">
+      <div class="stat-label">Monthly Savings</div>
+      <div class="stat-value yellow">$935</div>
+      <div class="stat-sub">$11,216 / 12 months</div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-label">Model Avg MAE</div>
+      <div class="stat-value blue">0.75 kg</div>
+      <div class="stat-sub">Mean Absolute Error per item</div>
+    </div>
+  </div>
+
+  <div class="charts-grid three-col" style="margin-bottom:20px">
+    <div class="chart-card">
+      <div class="chart-title">📈 Monthly Waste (kg) <span>Jan–Dec 2024</span></div>
+      <div class="chart-wrap"><canvas id="chart-monthly-kg"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">📅 Waste by Day of Week <span>Average kg per item</span></div>
+      <div class="chart-wrap"><canvas id="chart-dow"></canvas></div>
+    </div>
+  </div>
+
+  <div class="charts-grid two-col">
+    <div class="chart-card">
+      <div class="chart-title">🥩 Waste by Item (kg) <span>Full year total</span></div>
+      <div class="chart-wrap tall"><canvas id="chart-item-waste"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">💸 Monthly Waste Cost ($) <span>Before AI optimisation</span></div>
+      <div class="chart-wrap tall"><canvas id="chart-monthly-cost"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ PAGE: ORDERS ══════════════ -->
+<div class="page" id="page-orders">
+  <div class="section-hdr">
+    📦 Order Recommendations
+    <span class="sub">— Based on Dec 31, 2024 predictions</span>
+  </div>
+
+  <div class="roi-box" style="margin-bottom:20px">
+    <h3>🤖 Agent Recommendation for Tomorrow</h3>
+    <p>The waste prediction model analysed recent sales trends, weather forecast, and upcoming events to calculate optimal order quantities. Items flagged 🔴 HIGH risk have significantly elevated predicted waste — the agent reduces their order quantities by 15% to compensate.</p>
+  </div>
+
+  <div class="chart-card" style="margin-bottom:20px">
+    <table class="order-table">
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>Category</th>
+          <th>Shelf Life</th>
+          <th>Waste Risk</th>
+          <th>Predicted Waste</th>
+          <th>Recommended Order</th>
+          <th>Potential Savings</th>
+        </tr>
+      </thead>
+      <tbody id="order-tbody"></tbody>
+    </table>
+  </div>
+
+  <div class="charts-grid two-col">
+    <div class="chart-card">
+      <div class="chart-title">📦 Recommended Order Quantities (kg)</div>
+      <div class="chart-wrap"><canvas id="chart-orders"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">⚠️ Predicted Waste vs Risk Level</div>
+      <div class="chart-wrap"><canvas id="chart-risk"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ PAGE: ANALYSIS ══════════════ -->
+<div class="page" id="page-analysis">
+  <div class="section-hdr">🔍 Waste Pattern Analysis</div>
+
+  <div class="charts-grid two-col" style="margin-bottom:20px">
+    <div class="chart-card">
+      <div class="chart-title">🌤️ Rainy vs Clear Days <span>Average waste per item</span></div>
+      <div class="chart-wrap"><canvas id="chart-rain"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">📅 Day-of-Week Waste Pattern</div>
+      <div class="chart-wrap"><canvas id="chart-dow2"></canvas></div>
+    </div>
+  </div>
+
+  <div class="charts-grid two-col">
+    <div class="chart-card">
+      <div class="chart-title">💵 Waste Cost by Item ($) <span>Annual total</span></div>
+      <div class="chart-wrap tall"><canvas id="chart-cost-item"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">🔑 Key Waste Drivers <span>Feature importance (averaged across items)</span></div>
+      <div style="padding-top:10px" id="feat-importance"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ PAGE: IMPACT ══════════════ -->
+<div class="page" id="page-impact">
+  <div class="section-hdr">💰 Waste Reduction Impact Report</div>
+
+  <div class="roi-box">
+    <h3>Annual Savings Projection</h3>
+    <div style="display:flex;gap:40px;align-items:center;flex-wrap:wrap;margin-top:10px">
+      <div>
+        <div class="roi-big">$11,216</div>
+        <div style="color:var(--muted);font-size:0.85rem">Estimated annual cost savings</div>
+      </div>
+      <div>
+        <div class="roi-big" style="color:var(--accent)">1,715 kg</div>
+        <div style="color:var(--muted);font-size:0.85rem">Food rescued from waste</div>
+      </div>
+      <div>
+        <div class="roi-big" style="color:var(--yellow)">69.7%</div>
+        <div style="color:var(--muted);font-size:0.85rem">Waste reduction rate</div>
+      </div>
+    </div>
+    <p style="margin-top:14px">Assumes the agent reduces over-ordering by 30% on high-waste-risk days. Based on 12-month backtest against historical data (Jan–Dec 2024).</p>
+  </div>
+
+  <div class="chart-card" style="margin-bottom:20px">
+    <div class="chart-title">📊 Savings Potential by Item</div>
+    <table class="impact-table">
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>Actual Waste</th>
+          <th>Savings (kg)</th>
+          <th>Savings ($)</th>
+          <th>Model MAE</th>
+          <th>Reduction %</th>
+        </tr>
+      </thead>
+      <tbody id="impact-tbody"></tbody>
+    </table>
+  </div>
+
+  <div class="charts-grid two-col">
+    <div class="chart-card">
+      <div class="chart-title">💰 Financial Savings by Item ($)</div>
+      <div class="chart-wrap tall"><canvas id="chart-savings"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">📉 Waste Reduction by Item (kg)</div>
+      <div class="chart-wrap tall"><canvas id="chart-savings-kg"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ PAGE: MODEL ══════════════ -->
+<div class="page" id="page-model">
+  <div class="section-hdr">🤖 Model Architecture & Performance</div>
+
+  <div class="stats-grid">
+    <div class="stat-card blue">
+      <div class="stat-label">Algorithm</div>
+      <div class="stat-value blue" style="font-size:1.3rem">Random<br>Forest</div>
+      <div class="stat-sub">150 trees, max_depth=8</div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-label">Features Used</div>
+      <div class="stat-value blue">23</div>
+      <div class="stat-sub">Weather, Events, Lags, Cyclical</div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-label">Training Records</div>
+      <div class="stat-value blue">3,520</div>
+      <div class="stat-sub">10 items × 352 days</div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-label">Validation</div>
+      <div class="stat-value blue" style="font-size:1.2rem">Time<br>Series CV</div>
+      <div class="stat-sub">5-fold, no leakage</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">Avg MAE</div>
+      <div class="stat-value green">0.75 kg</div>
+      <div class="stat-sub">Mean absolute error</div>
+    </div>
+  </div>
+
+  <div class="chart-card" style="margin-bottom:20px">
+    <div class="chart-title">📐 Feature Categories Used in Model</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;padding-top:4px">
+      <div style="background:rgba(124,111,255,0.1);border:1px solid rgba(124,111,255,0.3);border-radius:10px;padding:16px">
+        <div style="color:var(--accent2);font-weight:700;margin-bottom:8px">📅 Temporal Features</div>
+        <div style="color:var(--muted);font-size:0.83rem;line-height:1.7">
+          Day of week (cyclical sin/cos)<br>Month (cyclical sin/cos)<br>Week of year<br>Is Weekend flag
+        </div>
+      </div>
+      <div style="background:rgba(0,212,170,0.1);border:1px solid rgba(0,212,170,0.3);border-radius:10px;padding:16px">
+        <div style="color:var(--accent);font-weight:700;margin-bottom:8px">🌤️ Weather Features</div>
+        <div style="color:var(--muted);font-size:0.83rem;line-height:1.7">
+          Temperature (°C)<br>Rainfall (mm)<br>Is Rainy (binary)<br>Humidity %<br>Temp × Rain interaction
+        </div>
+      </div>
+      <div style="background:rgba(255,209,102,0.1);border:1px solid rgba(255,209,102,0.3);border-radius:10px;padding:16px">
+        <div style="color:var(--yellow);font-weight:700;margin-bottom:8px">🎪 Event Features</div>
+        <div style="color:var(--muted);font-size:0.83rem;line-height:1.7">
+          Has Event (binary)<br>Traffic Multiplier<br>Event × Weekend interaction
+        </div>
+      </div>
+      <div style="background:rgba(255,107,107,0.1);border:1px solid rgba(255,107,107,0.3);border-radius:10px;padding:16px">
+        <div style="color:var(--warn);font-weight:700;margin-bottom:8px">📈 Lag/Rolling Features</div>
+        <div style="color:var(--muted);font-size:0.83rem;line-height:1.7">
+          Waste lag 1 day<br>Waste lag 7 days<br>Waste rolling 7d avg<br>Waste rolling 14d avg<br>Used lag 1 day<br>Used rolling 7d avg
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="charts-grid two-col">
+    <div class="chart-card">
+      <div class="chart-title">📊 MAE per Item (kg)</div>
+      <div class="chart-wrap"><canvas id="chart-mae"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">🔑 Top Feature Importances <span>(avg across items)</span></div>
+      <div style="padding-top:8px" id="feat-importance2"></div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const MONTHLY = [{"month":"2024-01","waste_kg":196.737,"waste_cost":1434.54},{"month":"2024-02","waste_kg":204.319,"waste_cost":1496.42},{"month":"2024-03","waste_kg":236.121,"waste_cost":1496.82},{"month":"2024-04","waste_kg":194.573,"waste_cost":1359.61},{"month":"2024-05","waste_kg":213.359,"waste_cost":1245.81},{"month":"2024-06","waste_kg":208.173,"waste_cost":1359.29},{"month":"2024-07","waste_kg":238.011,"waste_cost":1436.18},{"month":"2024-08","waste_kg":252.919,"waste_cost":1634.56},{"month":"2024-09","waste_kg":216.09,"waste_cost":1477.71},{"month":"2024-10","waste_kg":216.143,"waste_cost":1419.26},{"month":"2024-11","waste_kg":184.801,"waste_cost":1165.9},{"month":"2024-12","waste_kg":192.057,"waste_cost":1304.19}];
+const BY_ITEM = [{"item":"chicken","total_waste_kg":462.462,"total_cost":3699.79},{"item":"bread","total_waste_kg":454.882,"total_cost":682.32},{"item":"lettuce","total_waste_kg":344.652,"total_cost":861.6},{"item":"milk","total_waste_kg":287.287,"total_cost":344.62},{"item":"beef","total_waste_kg":264.279,"total_cost":3964.14},{"item":"tomatoes","total_waste_kg":246.647,"total_cost":739.97},{"item":"salmon","total_waste_kg":169.65,"total_cost":3053.72},{"item":"cheese","total_waste_kg":158.97,"total_cost":1907.58},{"item":"mushrooms","total_waste_kg":122.341,"total_cost":734.07},{"item":"herbs","total_waste_kg":42.133,"total_cost":842.48}];
+const BY_DOW = [{"dow_name":"Mon","avg_waste":0.594},{"dow_name":"Tue","avg_waste":0.599},{"dow_name":"Wed","avg_waste":0.638},{"dow_name":"Thu","avg_waste":0.585},{"dow_name":"Fri","avg_waste":0.627},{"dow_name":"Sat","avg_waste":0.985},{"dow_name":"Sun","avg_waste":0.858}];
+const ORDERS = [{"item":"chicken","category":"protein","shelf_days":2,"cost_per_kg":8.0,"predicted_waste_kg":3.728,"waste_risk":"HIGH","current_inventory_kg":0.0,"recommended_order_kg":7.68,"potential_savings_usd":29.82},{"item":"cheese","category":"dairy","shelf_days":14,"cost_per_kg":12.0,"predicted_waste_kg":1.563,"waste_risk":"HIGH","current_inventory_kg":0.0,"recommended_order_kg":3.19,"potential_savings_usd":18.76},{"item":"beef","category":"protein","shelf_days":3,"cost_per_kg":15.0,"predicted_waste_kg":0.701,"waste_risk":"MEDIUM","current_inventory_kg":0.0,"recommended_order_kg":7.39,"potential_savings_usd":10.51},{"item":"salmon","category":"protein","shelf_days":2,"cost_per_kg":18.0,"predicted_waste_kg":0.578,"waste_risk":"MEDIUM","current_inventory_kg":0.0,"recommended_order_kg":3.96,"potential_savings_usd":10.4},{"item":"tomatoes","category":"vegetable","shelf_days":5,"cost_per_kg":3.0,"predicted_waste_kg":1.478,"waste_risk":"HIGH","current_inventory_kg":0.0,"recommended_order_kg":4.57,"potential_savings_usd":4.43},{"item":"bread","category":"bakery","shelf_days":2,"cost_per_kg":1.5,"predicted_waste_kg":2.858,"waste_risk":"HIGH","current_inventory_kg":0.0,"recommended_order_kg":9.61,"potential_savings_usd":4.29},{"item":"lettuce","category":"vegetable","shelf_days":3,"cost_per_kg":2.5,"predicted_waste_kg":1.521,"waste_risk":"HIGH","current_inventory_kg":0.0,"recommended_order_kg":6.6,"potential_savings_usd":3.8},{"item":"mushrooms","category":"vegetable","shelf_days":4,"cost_per_kg":6.0,"predicted_waste_kg":0.6,"waste_risk":"HIGH","current_inventory_kg":0.0,"recommended_order_kg":2.85,"potential_savings_usd":3.6},{"item":"herbs","category":"vegetable","shelf_days":4,"cost_per_kg":20.0,"predicted_waste_kg":0.091,"waste_risk":"LOW","current_inventory_kg":0.0,"recommended_order_kg":1.09,"potential_savings_usd":1.82},{"item":"milk","category":"dairy","shelf_days":5,"cost_per_kg":1.2,"predicted_waste_kg":0.953,"waste_risk":"MEDIUM","current_inventory_kg":0.0,"recommended_order_kg":8.59,"potential_savings_usd":1.14}];
+const IMPACT = [{"item":"beef","category":"protein","actual_waste_kg":247.72,"model_predicted_kg":248.63,"estimated_savings_kg":173.13,"estimated_savings_usd":2597.01,"cost_per_kg":15.0,"mae_kg":0.7469,"r2":-0.1303},{"item":"bread","category":"bakery","actual_waste_kg":434.03,"model_predicted_kg":439.02,"estimated_savings_kg":302.33,"estimated_savings_usd":453.49,"cost_per_kg":1.5,"mae_kg":1.3422,"r2":-0.1714},{"item":"cheese","category":"dairy","actual_waste_kg":155.17,"model_predicted_kg":154.7,"estimated_savings_kg":108.76,"estimated_savings_usd":1305.12,"cost_per_kg":12.0,"mae_kg":0.4706,"r2":-0.1494},{"item":"chicken","category":"protein","actual_waste_kg":447.42,"model_predicted_kg":454.08,"estimated_savings_kg":311.2,"estimated_savings_usd":2489.59,"cost_per_kg":8.0,"mae_kg":1.2546,"r2":-0.065},{"item":"herbs","category":"vegetable","actual_waste_kg":40.67,"model_predicted_kg":41.13,"estimated_savings_kg":28.33,"estimated_savings_usd":566.51,"cost_per_kg":20.0,"mae_kg":0.121,"r2":-0.101},{"item":"lettuce","category":"vegetable","actual_waste_kg":335.99,"model_predicted_kg":338.55,"estimated_savings_kg":234.43,"estimated_savings_usd":586.06,"cost_per_kg":2.5,"mae_kg":0.9342,"r2":-0.0813},{"item":"milk","category":"dairy","actual_waste_kg":283.04,"model_predicted_kg":284.35,"estimated_savings_kg":197.73,"estimated_savings_usd":237.28,"cost_per_kg":1.2,"mae_kg":0.9274,"r2":-0.3511},{"item":"mushrooms","category":"vegetable","actual_waste_kg":116.79,"model_predicted_kg":117.9,"estimated_savings_kg":81.42,"estimated_savings_usd":488.52,"cost_per_kg":6.0,"mae_kg":0.3808,"r2":-0.3199},{"item":"salmon","category":"protein","actual_waste_kg":159.19,"model_predicted_kg":161.93,"estimated_savings_kg":110.61,"estimated_savings_usd":1990.92,"cost_per_kg":18.0,"mae_kg":0.5025,"r2":-0.2569},{"item":"tomatoes","category":"vegetable","actual_waste_kg":240.58,"model_predicted_kg":244.97,"estimated_savings_kg":167.09,"estimated_savings_usd":501.27,"cost_per_kg":3.0,"mae_kg":0.7651,"r2":-0.6509}];
+const RAIN_WASTE = [{"label":"No Rain","waste_kg":0.717},{"label":"Rainy","waste_kg":0.647}];
+const FEATURES = [
+  {name:"Humidity %",       imp:0.110},
+  {name:"Used (roll 7d)",   imp:0.098},
+  {name:"Waste (roll 14d)", imp:0.091},
+  {name:"Used (lag 1d)",    imp:0.089},
+  {name:"Temperature °C",   imp:0.081},
+  {name:"Waste (roll 7d)",  imp:0.076},
+  {name:"Waste (lag 7d)",   imp:0.072},
+  {name:"Traffic Mult.",    imp:0.068},
+];
+
+// ── COLOURS ───────────────────────────────────────────────────────────────────
+const PALETTE = ['#00d4aa','#7c6fff','#ff6b6b','#ffd166','#06d6a0','#4ecdc4','#a78bfa','#f97316','#38bdf8','#fb7185'];
+const chartDefaults = { color:'#8892a4', borderColor:'#2a2f45' };
+
+Chart.defaults.color = '#8892a4';
+Chart.defaults.borderColor = '#2a2f45';
+Chart.defaults.font.family = "'Segoe UI', system-ui, sans-serif";
+
+function gradient(ctx, color1, color2) {
+  const g = ctx.createLinearGradient(0, 0, 0, 300);
+  g.addColorStop(0, color1); g.addColorStop(1, color2);
+  return g;
+}
+
+// ── PAGE TABS ─────────────────────────────────────────────────────────────────
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ── CHART: Monthly Waste KG ───────────────────────────────────────────────────
+new Chart(document.getElementById('chart-monthly-kg'), {
+  type: 'bar',
+  data: {
+    labels: MONTHLY.map(d => d.month.slice(5)),
+    datasets: [{
+      label: 'Waste (kg)',
+      data: MONTHLY.map(d => d.waste_kg.toFixed(1)),
+      backgroundColor: MONTHLY.map(d => d.waste_kg > 230 ? 'rgba(255,107,107,0.75)' : 'rgba(0,212,170,0.6)'),
+      borderRadius: 6,
+    }]
+  },
+  options: { responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{display:false} },
+    scales:{ y:{grid:{color:'rgba(255,255,255,0.05)'}}, x:{grid:{display:false}} }
+  }
+});
+
+// ── CHART: DOW ────────────────────────────────────────────────────────────────
+new Chart(document.getElementById('chart-dow'), {
+  type: 'radar',
+  data: {
+    labels: BY_DOW.map(d => d.dow_name),
+    datasets: [{
+      label: 'Avg Waste (kg)',
+      data: BY_DOW.map(d => d.avg_waste.toFixed(3)),
+      borderColor: '#7c6fff',
+      backgroundColor: 'rgba(124,111,255,0.2)',
+      pointBackgroundColor: '#7c6fff',
+      borderWidth: 2,
+    }]
+  },
+  options: { responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{display:false} },
+    scales:{ r:{ grid:{color:'rgba(255,255,255,0.07)'}, ticks:{color:'#8892a4',backdropColor:'transparent'}, pointLabels:{color:'#e8eaf6',font:{size:12}} } }
+  }
+});
+
+// ── CHART: Item Waste KG ──────────────────────────────────────────────────────
+new Chart(document.getElementById('chart-item-waste'), {
+  type: 'bar',
+  data: {
+    labels: BY_ITEM.map(d => d.item),
+    datasets: [{
+      label: 'Waste (kg)',
+      data: BY_ITEM.map(d => d.total_waste_kg.toFixed(1)),
+      backgroundColor: BY_ITEM.map((_, i) => PALETTE[i % PALETTE.length] + 'aa'),
+      borderColor:  BY_ITEM.map((_, i) => PALETTE[i % PALETTE.length]),
+      borderWidth: 1, borderRadius: 6,
+    }]
+  },
+  options: { indexAxis:'y', responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{display:false} },
+    scales:{ x:{grid:{color:'rgba(255,255,255,0.05)'}}, y:{grid:{display:false}} }
+  }
+});
+
+// ── CHART: Monthly Cost ───────────────────────────────────────────────────────
+new Chart(document.getElementById('chart-monthly-cost'), {
+  type: 'line',
+  data: {
+    labels: MONTHLY.map(d => d.month.slice(5)),
+    datasets: [{
+      label: 'Waste Cost ($)',
+      data: MONTHLY.map(d => d.waste_cost.toFixed(0)),
+      borderColor: '#ff6b6b',
+      backgroundColor: 'rgba(255,107,107,0.1)',
+      tension: 0.4, fill: true, pointRadius: 4,
+      pointBackgroundColor: '#ff6b6b',
+    }]
+  },
+  options: { responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{display:false} },
+    scales:{ y:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{callback:v=>'$'+v}}, x:{grid:{display:false}} }
+  }
+});
+
+// ── ORDER TABLE ───────────────────────────────────────────────────────────────
+const orderTbody = document.getElementById('order-tbody');
+const catEmoji = {protein:'🥩', vegetable:'🥗', dairy:'🧀', bakery:'🍞'};
+ORDERS.forEach((o,i) => {
+  const risk = o.waste_risk;
+  const emoji = {HIGH:'🔴',MEDIUM:'🟡',LOW:'🟢'}[risk];
+  orderTbody.innerHTML += `<tr>
+    <td><div class="item-pill"><div class="item-dot" style="background:${PALETTE[i%PALETTE.length]}"></div>${o.item}</div></td>
+    <td>${catEmoji[o.category]||''} ${o.category}</td>
+    <td>${o.shelf_days}d</td>
+    <td><span class="risk-badge risk-${risk}">${emoji} ${risk}</span></td>
+    <td>${o.predicted_waste_kg} kg</td>
+    <td class="order-kg">${o.recommended_order_kg} kg</td>
+    <td class="savings">$${o.potential_savings_usd.toFixed(2)}</td>
+  </tr>`;
+});
+
+// ── CHART: Orders ─────────────────────────────────────────────────────────────
+new Chart(document.getElementById('chart-orders'), {
+  type: 'bar',
+  data: {
+    labels: ORDERS.map(o => o.item),
+    datasets: [{
+      label: 'Recommended Order (kg)',
+      data: ORDERS.map(o => o.recommended_order_kg),
+      backgroundColor: ORDERS.map((_,i)=>PALETTE[i%PALETTE.length]+'99'),
+      borderColor: ORDERS.map((_,i)=>PALETTE[i%PALETTE.length]),
+      borderWidth:1, borderRadius:6,
+    }]
+  },
+  options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+    scales:{y:{grid:{color:'rgba(255,255,255,0.05)'}}, x:{grid:{display:false},ticks:{font:{size:11}}}}
+  }
+});
+
+// ── CHART: Risk Bubble ────────────────────────────────────────────────────────
+new Chart(document.getElementById('chart-risk'), {
+  type: 'bar',
+  data: {
+    labels: ORDERS.map(o => o.item),
+    datasets: [{
+      label: 'Predicted Waste (kg)',
+      data: ORDERS.map(o => o.predicted_waste_kg),
+      backgroundColor: ORDERS.map(o => o.waste_risk === 'HIGH' ? 'rgba(255,107,107,0.75)' : o.waste_risk === 'MEDIUM' ? 'rgba(255,209,102,0.75)' : 'rgba(6,214,160,0.75)'),
+      borderRadius: 6,
+    }]
+  },
+  options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+    scales:{y:{grid:{color:'rgba(255,255,255,0.05)'}}, x:{grid:{display:false},ticks:{font:{size:11}}}}
+  }
+});
+
+// ── CHART: Rain ───────────────────────────────────────────────────────────────
+new Chart(document.getElementById('chart-rain'), {
+  type: 'doughnut',
+  data: {
+    labels: RAIN_WASTE.map(d=>d.label),
+    datasets:[{
+      data: RAIN_WASTE.map(d=>d.waste_kg),
+      backgroundColor: ['rgba(0,212,170,0.8)', 'rgba(124,111,255,0.8)'],
+      borderWidth: 0,
+    }]
+  },
+  options: { responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{position:'bottom', labels:{color:'#8892a4',padding:16}} }
+  }
+});
+
+// ── CHART: DOW2 ───────────────────────────────────────────────────────────────
+new Chart(document.getElementById('chart-dow2'), {
+  type: 'bar',
+  data: {
+    labels: BY_DOW.map(d=>d.dow_name),
+    datasets:[{
+      label:'Avg Waste (kg)',
+      data: BY_DOW.map(d=>d.avg_waste.toFixed(3)),
+      backgroundColor: BY_DOW.map(d=>d.avg_waste>0.85?'rgba(255,107,107,0.75)':'rgba(0,212,170,0.6)'),
+      borderRadius:6,
+    }]
+  },
+  options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+    scales:{y:{grid:{color:'rgba(255,255,255,0.05)'}}, x:{grid:{display:false}}}
+  }
+});
+
+// ── CHART: Cost by Item ───────────────────────────────────────────────────────
+new Chart(document.getElementById('chart-cost-item'), {
+  type: 'bar',
+  data: {
+    labels: BY_ITEM.map(d=>d.item),
+    datasets:[{
+      label:'Waste Cost ($)',
+      data: BY_ITEM.map(d=>d.total_cost),
+      backgroundColor: BY_ITEM.map((_,i)=>PALETTE[i%PALETTE.length]+'99'),
+      borderColor: BY_ITEM.map((_,i)=>PALETTE[i%PALETTE.length]),
+      borderWidth:1, borderRadius:6,
+    }]
+  },
+  options:{indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+    scales:{x:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{callback:v=>'$'+v}}, y:{grid:{display:false}}}
+  }
+});
+
+// ── FEATURE IMPORTANCE ────────────────────────────────────────────────────────
+function renderFeatures(containerId) {
+  const max = FEATURES[0].imp;
+  document.getElementById(containerId).innerHTML = FEATURES.map(f => `
+    <div class="feat-row">
+      <div class="feat-name">${f.name}</div>
+      <div class="feat-bar-wrap"><div class="feat-bar" style="width:${(f.imp/max*100).toFixed(1)}%"></div></div>
+      <div class="feat-val">${(f.imp*100).toFixed(1)}%</div>
+    </div>
+  `).join('');
+}
+renderFeatures('feat-importance');
+renderFeatures('feat-importance2');
+
+// ── IMPACT TABLE ──────────────────────────────────────────────────────────────
+const impactTbody = document.getElementById('impact-tbody');
+const impactSorted = [...IMPACT].sort((a,b)=>b.estimated_savings_usd-a.estimated_savings_usd);
+const maxSavings = Math.max(...impactSorted.map(d=>d.estimated_savings_usd));
+impactSorted.forEach((r,i) => {
+  const pct = (r.estimated_savings_kg/r.actual_waste_kg*100).toFixed(1);
+  impactTbody.innerHTML += `<tr>
+    <td><div class="item-pill"><div class="item-dot" style="background:${PALETTE[i%PALETTE.length]}"></div>${r.item}</div></td>
+    <td>${r.actual_waste_kg} kg</td>
+    <td class="savings">${r.estimated_savings_kg} kg</td>
+    <td class="savings">$${r.estimated_savings_usd.toLocaleString()}</td>
+    <td>${r.mae_kg} kg</td>
+    <td>
+      <div style="font-size:0.8rem;margin-bottom:4px;color:var(--green)">${pct}%</div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+    </td>
+  </tr>`;
+});
+
+// ── CHART: Savings $ ─────────────────────────────────────────────────────────
+new Chart(document.getElementById('chart-savings'), {
+  type:'bar',
+  data:{
+    labels: impactSorted.map(d=>d.item),
+    datasets:[{
+      label:'Savings ($)',
+      data: impactSorted.map(d=>d.estimated_savings_usd),
+      backgroundColor: impactSorted.map((_,i)=>PALETTE[i%PALETTE.length]+'99'),
+      borderColor: impactSorted.map((_,i)=>PALETTE[i%PALETTE.length]),
+      borderWidth:1, borderRadius:6,
+    }]
+  },
+  options:{indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+    scales:{x:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{callback:v=>'$'+v}}, y:{grid:{display:false}}}
+  }
+});
+
+// ── CHART: Savings KG ─────────────────────────────────────────────────────────
+new Chart(document.getElementById('chart-savings-kg'), {
+  type:'bar',
+  data:{
+    labels: impactSorted.map(d=>d.item),
+    datasets:[
+      {
+        label:'Actual Waste (kg)',
+        data: impactSorted.map(d=>d.actual_waste_kg),
+        backgroundColor:'rgba(255,107,107,0.5)', borderRadius:6,
+      },
+      {
+        label:'Savings (kg)',
+        data: impactSorted.map(d=>d.estimated_savings_kg),
+        backgroundColor:'rgba(6,214,160,0.7)', borderRadius:6,
+      }
+    ]
+  },
+  options:{indexAxis:'y', responsive:true, maintainAspectRatio:false,
+    plugins:{legend:{position:'bottom',labels:{color:'#8892a4'}}},
+    scales:{x:{grid:{color:'rgba(255,255,255,0.05)'}}, y:{grid:{display:false}}}
+  }
+});
+
+// ── CHART: MAE ───────────────────────────────────────────────────────────────
+const maeData = IMPACT.sort((a,b)=>b.mae_kg-a.mae_kg);
+new Chart(document.getElementById('chart-mae'), {
+  type:'bar',
+  data:{
+    labels: maeData.map(d=>d.item),
+    datasets:[{
+      label:'MAE (kg)',
+      data: maeData.map(d=>d.mae_kg),
+      backgroundColor: maeData.map(d=>d.mae_kg>1?'rgba(255,107,107,0.75)':'rgba(0,212,170,0.7)'),
+      borderRadius:6,
+    }]
+  },
+  options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+    scales:{y:{grid:{color:'rgba(255,255,255,0.05)'}}, x:{grid:{display:false},ticks:{font:{size:11}}}}
+  }
+});
+</script>
+</body>
+</html>
